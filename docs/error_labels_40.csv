@@ -1,0 +1,41 @@
+id,nhom,ghi_chu
+ecomm_50b266f2,BO_SOT;SAI_HANH_DONG,Hỏi khuyến mãi nhưng không được xử lý. Khách muốn tăng từ 1 lên 2 nhưng bot gọi add_to_cart qty=2 dù tools có update_cart_qty
+ecomm_7a6a6f24,BO_SOT;SAI_HANH_DONG,Hỏi tình trạng hàng / giá / phí ship / thời gian giao nhưng bot gọi add_to_cart
+ecomm_7f15efc9,BO_SOT;SAI_HANH_DONG,Hỏi có mẫu nào trong ngân sách ₹999 không nhưng bot gọi add_to_cart
+ecomm_c09ea65c,,
+ecomm_c3e1de13,BO_SOT,Ngân sách ₹1999 bị bỏ qua. Context ghi giá Xbox 52990
+ecomm_02326e57,,
+ecomm_04922bd2,,
+ecomm_05ee20b9,,
+ecomm_079af420,,
+ecomm_0952c231,SAI_HANH_DONG,Khách xin các bước để trả hàng nhưng bot tạo luôn yêu cầu trả hàng
+ecomm_0988199b,,
+ecomm_0eff7dab,,
+ecomm_0fae2e30,,
+ecomm_1c00cdd2,,
+ecomm_1c069b65,,
+ecomm_207c70f7,,
+ecomm_271e78a9,,
+ecomm_28b524c3,,
+ecomm_2950602a,,
+ecomm_2ca67fc9,,
+ecomm_2e1cf484,BO_SOT,Nhu cầu sử dụng / pin / màn cảm ứng không có trong response
+ecomm_2ed7bbc7,,
+ecomm_38dfb6cf,,
+ecomm_3c6f81fd,BO_SOT,Hỏi khuyến mãi nhưng không được xử lý
+ecomm_402bb43f,,
+ecomm_43c9d66e,,
+ecomm_45740e9a,,
+ecomm_48761bb8,,
+ecomm_49076c14,,
+ecomm_4aa1176a,,
+ecomm_4c83c647,,
+ecomm_50f07fa7,,
+ecomm_5713b1db,,
+ecomm_5e298583,BO_SOT,Ngân sách ₹1499 bị bỏ qua
+ecomm_64f8e0bb,,
+ecomm_659ad0d1,,
+ecomm_65b14bfa,,
+ecomm_6e0d831e,,
+ecomm_70829be1,,
+ecomm_78bba03f,,

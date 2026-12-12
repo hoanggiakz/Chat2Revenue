@@ -1,0 +1,34 @@
+# Dữ liệu thô: không commit
+data/*
+!data/README.md
+!data/.gitkeep
+Full-Ecom-Chatbot-Dataset/
+data_shop/
+shop_data/
+raw/
+*.parquet
+*.jsonl
+*.xlsx
+*.zip
+
+# API key và bí mật
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+secrets.*
+credentials*.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Hệ điều hành / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.claude/settings.local.json
