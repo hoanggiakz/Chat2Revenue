@@ -1,136 +1,111 @@
 # Chat2Revenue
 
-Phân tích hội thoại giữa chatbot bán hàng và khách hàng.
-Mục tiêu: tìm chỗ bot trả lời chưa tốt trong các tình huống bán hàng, và hiểu vì sao.
+Phân tích câu trả lời của chatbot bán hàng để tìm chỗ trả lời chưa tốt và nguyên nhân.
+Hiện mới phân tích một bộ công khai tiếng Anh, `rescommons/Full-Ecom-Chatbot-Dataset`: 44031 bản ghi (nguồn: `src/profile_public.py`).
+Mọi phát hiện lỗi đến từ 3933 bản ghi do Gemini sinh trong bộ này (nguồn: `src/profile_public.py`, `src/root_cause.py`).
+Đã đề xuất 5 thay đổi cho prompt và tools (T1–T5, `docs/bot_to_be.md`). Chưa thay đổi nào được chạy hay đo.
+Chưa có dữ liệu shop thật. Chưa có dữ liệu giả lập. Chưa chạy A/B test.
 
-Trạng thái: **đang làm**. Hiện mới phân tích bộ dữ liệu công khai.
-Chưa có kết quả trên dữ liệu shop thật. Chưa chạy A/B test nào.
+## Cách chạy lại
 
-## Quy tắc của dự án
+Cần Python 3 và Git Bash (hoặc shell POSIX). Chạy ở thư mục gốc của dự án.
 
-Toàn bộ quy tắc nằm trong [CLAUDE.md](CLAUDE.md). Tóm tắt:
+```bash
+# 1. Cài thư viện
+pip install -r requirements.txt
 
-- Mọi con số phải đến từ output của code, và phải ghi nguồn.
-- Mỗi kết quả phải ghi rõ đến từ loại dữ liệu nào.
-- Không gọi dữ liệu sinh là khách hàng thật.
-- Không dùng bộ công khai để kết luận về khung giờ hay tỉ lệ chuyển đổi.
-- Không viết kết quả A/B test hay mức tăng chuyển đổi khi chưa đo.
-- Không commit dữ liệu thô hay API key.
+# 2. Tải bộ công khai vào data/public/ và kiểm checksum
+mkdir -p data/public && \
+B=https://huggingface.co/datasets/rescommons/Full-Ecom-Chatbot-Dataset/resolve/main && \
+for f in README.md data/train-00000-of-00001.parquet data/test-00000-of-00001.parquet; do
+  curl -fsSL --retry 5 --retry-all-errors -o "data/public/$(basename $f)" "$B/$f"
+done && \
+printf '%s  %s\n' \
+  7df938fc32f4d09cb0829c9e72d1b1f4ccffd86f98d6f0df96271922164db52e data/public/train-00000-of-00001.parquet \
+  1ddde4176db8f1dde7326b61b4ef26f5e41f64be460d7300db0cc019abb2acfb data/public/test-00000-of-00001.parquet \
+  | sha256sum -c -
 
-## Ba loại dữ liệu
+# 3. Chạy 4 script phân tích theo thứ tự
+python src/profile_public.py > data/public/profile_output.txt && \
+python src/sample_public.py  > data/public/sample_output.txt && \
+python src/bot_as_is.py      > data/public/bot_as_is_output.txt && \
+python src/root_cause.py     > data/public/root_cause_output.txt
+```
 
-| Loại | Vị trí | Trạng thái |
-| --- | --- | --- |
-| Giả lập | `data/` | Chưa có trong repo |
-| Công khai | `data/public/` (không commit) | Đã tải và phân tích |
-| Shop thật | — | Chưa có |
+Ghi chú:
 
-### Bộ công khai
-
-- Nguồn: [`rescommons/Full-Ecom-Chatbot-Dataset`](https://huggingface.co/datasets/rescommons/Full-Ecom-Chatbot-Dataset) trên Hugging Face.
-- Tiếng Anh. Không có dấu thời gian. Không có nhãn mua hàng.
-- Gồm 44031 bản ghi từ 6 họ nguồn (nguồn: `src/profile_public.py`).
-- Không họ nguồn nào là hội thoại thật giữa khách và shop. Gemini và Bitext là dữ liệu sinh. Amazon và ASOS là văn bản review/catalog được ghép vào prompt dạng template.
-- Chi tiết về nguồn gốc, giấy phép và giới hạn: [docs/data_card.md](docs/data_card.md).
-
-**Lưu ý giấy phép:** README của bộ dữ liệu ghi MIT. Nhưng các bộ gốc có điều khoản riêng: Bitext dùng CDLA-Sharing-1.0, ASOS dùng CC-BY-NC-ND-4.0. Phải kiểm tra trước khi dùng thương mại.
+- Lệnh 2 phải in `OK` cho cả hai file parquet. Nếu không, số liệu sẽ khác với tài liệu.
+- `sample_public.py` tạo `data/public/sample_600.csv` với seed 42. `bot_as_is.py` và `root_cause.py` cần file này.
+- Output có chứa bản ghi mẫu, nên nằm trong `data/public/` và không được commit.
+- `src/replay_eval.py` không nằm trong 3 lệnh trên. Script này gọi API Anthropic và tốn phí. Cần đặt biến môi trường `ANTHROPIC_API_KEY`. Thư viện `anthropic` trong `requirements.txt` chỉ dùng cho script này. Chạy `python src/replay_eval.py --plan` để xem bản ghi được chọn mà không gọi API.
 
 ## Cấu trúc thư mục
 
 ```text
 .
-├── CLAUDE.md                 Quy tắc của dự án
 ├── README.md
+├── CLAUDE.md                 Quy tắc của dự án: nguồn số liệu, loại dữ liệu, bảo mật
+├── BRD.md                    Tài liệu yêu cầu nghiệp vụ (bản nháp)
 ├── requirements.txt
 ├── src/
-│   ├── profile_public.py     Profile bộ công khai, đối chiếu README với file
+│   ├── profile_public.py     Profile bộ công khai, đối chiếu README của bộ với file
 │   ├── sample_public.py      Lấy mẫu 600 bản ghi liên quan đến bán hàng
-│   ├── bot_as_is.py          System prompt, flow, phân loại lỗi trả lời
-│   └── root_cause.py         Số liệu cho phân tích nguyên nhân gốc
+│   ├── bot_as_is.py          System prompt, flow, phân loại lỗi trên 40 bản ghi
+│   ├── root_cause.py         Số liệu cho phân tích nguyên nhân gốc
+│   └── replay_eval.py        So prompt cũ và mới, chấm bằng model khác. Chưa chạy
 ├── docs/
 │   ├── data_card.md          Nguồn gốc, giấy phép, giới hạn của bộ công khai
-│   ├── bot_as_is.md          Mô tả bot hiện tại và các nhóm lỗi
+│   ├── bot_as_is.md          Bot trong bộ công khai và 4 nhóm lỗi
 │   ├── root_cause.md         Nguyên nhân gốc của từng nhóm lỗi
+│   ├── bot_to_be.md          5 thay đổi đề xuất: giả thuyết và kế hoạch đo
 │   └── error_labels_40.csv   Nhãn lỗi gắn tay cho 40 bản ghi
 └── data/                     Không commit (xem .gitignore)
-    └── public/               Bộ công khai và output của các script
+    └── public/               Bộ công khai, output của script, replay_cache/
 ```
 
-## Cách chạy
+## Giới hạn
 
-### 1. Cài thư viện
+### Loại dữ liệu đã dùng
 
-```bash
-pip install -r requirements.txt
-```
+Dự án chỉ dùng **một** loại dữ liệu: bộ công khai.
 
-### 2. Tải bộ công khai
+| Loại | Tình trạng |
+| --- | --- |
+| Công khai (`rescommons/Full-Ecom-Chatbot-Dataset`) | Đã dùng. Tiếng Anh. Một phần do mô hình sinh |
+| Giả lập (do dự án tự sinh) | Chưa có. `data/` chỉ có `data/public/` |
+| Shop thật | Chưa có |
 
-```bash
-mkdir -p data/public
-B=https://huggingface.co/datasets/rescommons/Full-Ecom-Chatbot-Dataset/resolve/main
-for f in README.md data/train-00000-of-00001.parquet data/test-00000-of-00001.parquet; do
-  curl -sSL --retry 5 --retry-all-errors -o "data/public/$(basename $f)" "$B/$f"
-done
-sha256sum data/public/*.parquet
-```
+Không bản ghi nào là hội thoại thật giữa khách và shop. Thành phần bộ công khai (nguồn: `src/profile_public.py`, mục 6):
 
-Checksum mong đợi:
+| Họ nguồn | Bản ghi | Loại |
+| --- | --- | --- |
+| `amazon_reviews_2023_*` | 23100 | Review Amazon ghép vào prompt template. Không phải hội thoại |
+| `bitext_customer_support` | 5000 | Dữ liệu sinh, theo mô tả của Bitext |
+| `amazon_meta_2023_*` | 5000 | Mô tả catalog Amazon ghép vào prompt template. Không phải hội thoại |
+| `bitext_retail_ecom` | 4998 | Dữ liệu sinh, theo mô tả của Bitext |
+| `synthetic_api_generated` | 3933 | Dữ liệu sinh bằng Gemini |
+| `asos_ecom_dataset` | 2000 | Mô tả catalog ASOS ghép vào prompt template. Không phải hội thoại |
 
-- train: `7df938fc32f4d09cb0829c9e72d1b1f4ccffd86f98d6f0df96271922164db52e`
-- test: `1ddde4176db8f1dde7326b61b4ef26f5e41f64be460d7300db0cc019abb2acfb`
+### Giới hạn của kết quả
 
-### 3. Chạy các script theo thứ tự
+- "Bot" trong tài liệu là câu trả lời mẫu có sẵn trong bộ công khai. Đó không phải bot của shop.
+- Bộ công khai không có dấu thời gian và không có nhãn mua hàng. Không dùng nó để kết luận về khung giờ hay tỉ lệ chuyển đổi.
+- Chỉ có `en` (43906) và `hi-en` (125). Không có tiếng Việt (nguồn: `src/profile_public.py`).
+- Chỉ 512/44031 bản ghi có lịch sử hội thoại (nguồn: `src/profile_public.py`). Không phân tích được hội thoại dài.
+- 40 bản ghi đọc tay là 40 bản có `quality_score` thấp nhất **trong mẫu 600**, tách hòa theo `id`. Cả 40 đều do Gemini sinh, 38/40 là lời gọi hàm (nguồn: `src/bot_as_is.py`). Mẫu này không đại diện cho toàn bộ dữ liệu.
+- Nhãn lỗi nhóm A và B do một người gắn. Chưa có người thứ hai kiểm lại.
+- Các nguyên nhân trong `docs/root_cause.md` là quan sát trên dữ liệu, chưa phải quan hệ nhân quả:
+  - 725/1987 lời gọi hàm thiếu tham số bắt buộc. Trong đó `log_complaint` thiếu 379/379 và `escalate_to_agent` thiếu 97/97, nên schema có thể sai (nguồn: `src/root_cause.py`).
+  - 94/94 `user_id` và 301/302 `sku` không khớp context (nguồn: `src/root_cause.py`). Context có thể đã được ghép vào sau khi response được sinh.
+- Chưa chạy thử nghiệm nào. `replay_eval.py` chưa chạy. Chưa có A/B test. Chưa có số liệu chuyển đổi.
 
-```bash
-python src/profile_public.py > data/public/profile_output.txt
-python src/sample_public.py  > data/public/sample_output.txt
-python src/bot_as_is.py      > data/public/bot_as_is_output.txt
-python src/root_cause.py     > data/public/root_cause_output.txt
-```
+### Giấy phép
 
-- `sample_public.py` tạo `data/public/sample_600.csv`. Seed cố định là 42.
-- `bot_as_is.py` và `root_cause.py` cần file `sample_600.csv`.
-- Output có chứa bản ghi mẫu, nên được lưu trong `data/public/` và không commit.
+README của bộ công khai ghi MIT. Các bộ gốc có điều khoản riêng (kiểm trên Hugging Face ngày 2026-12-12, xem `docs/data_card.md`):
 
-## Kết quả đến nay
+- Bitext: CDLA-Sharing-1.0. Phát hành lại dữ liệu lấy từ Bitext phải giữ cùng giấy phép.
+- ASOS: CC-BY-NC-ND-4.0, cấm dùng thương mại. Mẫu 600 có 120 bản ghi ASOS (nguồn: `src/sample_public.py`).
+- Amazon Reviews 2023: card không ghi giấy phép. Coi như chỉ dùng cho nghiên cứu.
+- Output Gemini: chưa kiểm điều khoản.
 
-Tất cả kết quả dưới đây đến từ **bộ công khai**, phần lớn là dữ liệu sinh. Không phải khách hàng thật.
-
-### Bộ dữ liệu ([docs/data_card.md](docs/data_card.md))
-
-- README của dataset không khớp với file ở nhiều chỗ. Ví dụ: số domain, intent_category, ngôn ngữ, và ví dụ code trỏ sang một repo khác.
-- Nhãn `response_type=tool_call` của Bitext không đáng tin. 0 % trong số đó có lời gọi hàm thật (nguồn: `src/profile_public.py`).
-- `quality_score` được gán theo nguồn, không chấm theo từng bản ghi.
-
-### Mẫu 600 bản ghi bán hàng
-
-- Lọc theo 6 chủ đề: sản phẩm, giá, giao hàng, đổi trả, khuyến mãi, tình trạng hàng.
-- Lấy mẫu phân tầng theo họ nguồn × intent_category.
-- Chủ đề giá và khuyến mãi có rất ít bản ghi trong mẫu (nguồn: `src/sample_public.py`).
-
-### Bot hiện tại ([docs/bot_as_is.md](docs/bot_as_is.md))
-
-- Cả dataset chỉ có 1 system prompt.
-- Gần như mọi bản ghi chỉ có một lượt. Không thấy kết quả hàm, không thấy lượt sau.
-- Đã đọc 40 bản ghi có `quality_score` thấp nhất và gom được 4 nhóm lỗi thấy trực tiếp:
-  - Bỏ sót yêu cầu của khách.
-  - Hành động khác điều khách yêu cầu.
-  - Gọi hàm thiếu tham số bắt buộc thay vì hỏi lại.
-  - Tham số không khớp context.
-- quality_score thấp không có nghĩa là trả lời sai. Hơn một nửa trong 40 bản ghi không có lỗi thấy được (nguồn: `src/bot_as_is.py`).
-
-### Nguyên nhân gốc ([docs/root_cause.md](docs/root_cause.md))
-
-- Tools được cấp theo intent gán sẵn, không theo điều khách thực sự hỏi.
-- Không có bước hỏi lại khi thiếu tham số.
-- Mã trong context gần như không được dùng khi điền tham số.
-- Không chứng minh được câu nào trong system prompt gây ra lỗi. Trường `system` có thể đã được gắn vào sau, không phải prompt sinh ra câu trả lời.
-
-## Việc còn dở
-
-- [ ] Đánh giá bộ gắn nhãn `src/llm_tagger.py` trên bộ công khai. File chưa có trong repo.
-- [ ] Đối chiếu nhóm lỗi với mục "Điểm nghẽn" trong báo cáo dữ liệu giả lập (`report.html`). File chưa có trong repo.
-- [ ] Đưa dữ liệu giả lập vào `data/` cùng script sinh dữ liệu.
-- [ ] Người thứ hai kiểm lại nhãn lỗi trong `docs/error_labels_40.csv`.
-- [ ] Lấy mẫu riêng theo chủ đề giá và khuyến mãi.
+Chưa kiểm tra pháp lý. Không dùng bộ này cho mục đích thương mại trước khi kiểm.
